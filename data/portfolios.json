@@ -1,0 +1,42 @@
+{
+  "conservador": {
+    "name_es": "Conservador",
+    "name_en": "Conservative",
+    "benchmark": "SPLV",
+    "inception": "2020-12-31",
+    "cash_proxy": "JPST",
+    "risk_level": 1
+  },
+  "conservador_moderado": {
+    "name_es": "Conservador Moderado",
+    "name_en": "Moderate Conservative",
+    "benchmark": "SPLV",
+    "inception": "2020-12-31",
+    "cash_proxy": "JPST",
+    "risk_level": 2
+  },
+  "moderado": {
+    "name_es": "Moderado",
+    "name_en": "Moderate",
+    "benchmark": "SPY",
+    "inception": "2020-12-31",
+    "cash_proxy": "JPST",
+    "risk_level": 3
+  },
+  "moderado_agresivo": {
+    "name_es": "Moderado Agresivo",
+    "name_en": "Moderate Aggressive",
+    "benchmark": "SPY",
+    "inception": "2020-12-31",
+    "cash_proxy": "JPST",
+    "risk_level": 4
+  },
+  "agresivo": {
+    "name_es": "Agresivo",
+    "name_en": "Aggressive",
+    "benchmark": "QQQ",
+    "inception": "2020-12-31",
+    "cash_proxy": "JPST",
+    "risk_level": 5
+  }
+}

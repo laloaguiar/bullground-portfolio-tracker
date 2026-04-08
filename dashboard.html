@@ -1,0 +1,1841 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BullGround Portfolio Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root {
+  --bg: #0A0E1A;
+  --bg-panel: #0F1422;
+  --bg-panel2: #121828;
+  --border: #1A2035;
+  --border-bright: #2A3550;
+  --green: #00FF41;
+  --red: #FF3B30;
+  --amber: #FFB800;
+  --cyan: #00D4FF;
+  --sage: #A2AE8B;
+  --sage-dim: #6B7860;
+  --text: #C8D4E8;
+  --text-dim: #6B7A94;
+  --text-bright: #E8F0FF;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; }
+.mono { font-family: 'JetBrains Mono', monospace; }
+
+/* ── Loading Spinner ─────────────────────────────── */
+#loading-overlay {
+  position: fixed; inset: 0; background: var(--bg); z-index: 999;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+}
+#loading-overlay .spinner {
+  width: 48px; height: 48px; border: 3px solid var(--border-bright);
+  border-top-color: var(--sage); border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+#loading-overlay .load-text { color: var(--text-dim); font-size: 14px; }
+
+/* ── Header ──────────────────────────────────────── */
+.header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 24px; border-bottom: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+.header-left { display: flex; align-items: center; gap: 14px; }
+.header-left h1 { font-size: 16px; font-weight: 600; color: var(--text-bright); letter-spacing: 0.5px; }
+.header-right { display: flex; align-items: center; gap: 12px; }
+.lang-toggle {
+  display: flex; border: 1px solid var(--border-bright); border-radius: 4px; overflow: hidden;
+}
+.lang-btn {
+  background: transparent; color: var(--text-dim); border: none; padding: 5px 10px;
+  font-size: 11px; font-weight: 600; cursor: pointer; font-family: 'DM Sans', sans-serif;
+  transition: all 0.2s;
+}
+.lang-btn.active { background: var(--sage); color: #0A0E1A; }
+.refresh-btn {
+  background: transparent; border: 1px solid var(--border-bright); color: var(--text-dim);
+  padding: 5px 12px; border-radius: 4px; font-size: 11px; cursor: pointer;
+  font-family: 'DM Sans', sans-serif; transition: all 0.2s;
+}
+.refresh-btn:hover { border-color: var(--sage); color: var(--sage); }
+.updated-text { font-size: 11px; color: var(--text-dim); }
+
+/* ── Tabs ────────────────────────────────────────── */
+.tabs-bar {
+  display: flex; align-items: center; gap: 0; padding: 0 24px;
+  border-bottom: 1px solid var(--border); background: var(--bg-panel);
+}
+.tab-btn {
+  background: transparent; border: none; border-bottom: 2px solid transparent;
+  color: var(--text-dim); padding: 10px 16px; font-size: 12px; font-weight: 600;
+  cursor: pointer; font-family: 'DM Sans', sans-serif; letter-spacing: 0.5px;
+  transition: all 0.2s;
+}
+.tab-btn:hover { color: var(--text); }
+.tab-btn.active { color: var(--sage); border-bottom-color: var(--sage); }
+
+/* ── Date Range Bar ──────────────────────────────── */
+.date-bar {
+  display: flex; align-items: center; gap: 6px; padding: 10px 24px;
+  border-bottom: 1px solid var(--border);
+}
+.date-btn {
+  background: transparent; border: 1px solid var(--border); color: var(--text-dim);
+  padding: 4px 12px; border-radius: 4px; font-size: 11px; font-weight: 500;
+  cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all 0.2s;
+}
+.date-btn:hover { border-color: var(--text-dim); color: var(--text); }
+.date-btn.active { background: var(--border-bright); border-color: var(--border-bright); color: var(--text-bright); }
+.custom-date-inputs { display: none; align-items: center; gap: 6px; margin-left: 8px; }
+.custom-date-inputs.show { display: flex; }
+.custom-date-inputs input {
+  background: var(--bg-panel); border: 1px solid var(--border); color: var(--text);
+  padding: 4px 8px; border-radius: 4px; font-size: 11px; font-family: 'JetBrains Mono', monospace;
+}
+.custom-date-inputs input::-webkit-calendar-picker-indicator { filter: invert(0.7); }
+.period-label { font-size: 11px; color: var(--text-dim); margin-left: auto; }
+
+/* ── Main Content ────────────────────────────────── */
+.main { padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+
+/* ── KPI Cards ───────────────────────────────────── */
+.kpi-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.kpi-card {
+  flex: 1; min-width: 130px; background: var(--bg-panel); border: 1px solid var(--border);
+  border-radius: 6px; padding: 14px 16px; position: relative;
+}
+.kpi-label {
+  font-size: 11px; text-transform: uppercase; color: var(--text-dim);
+  letter-spacing: 0.5px; margin-bottom: 6px; display: flex; align-items: center; gap: 4px;
+}
+.kpi-value { font-size: 24px; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+.kpi-vs { font-size: 11px; color: var(--text-dim); margin-top: 4px; font-family: 'JetBrains Mono', monospace; }
+.info-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--text-dim);
+  font-size: 9px; color: var(--text-dim); cursor: help; flex-shrink: 0;
+  position: absolute; top: 10px; right: 10px; font-style: italic;
+  font-family: 'DM Sans', sans-serif;
+}
+
+/* ── Section Panel ───────────────────────────────── */
+.panel {
+  background: var(--bg-panel); border: 1px solid var(--border);
+  border-radius: 6px; padding: 18px 20px;
+}
+.panel-title {
+  font-size: 13px; text-transform: uppercase; letter-spacing: 0.8px;
+  color: var(--text-dim); margin-bottom: 14px; display: flex; align-items: center; gap: 6px;
+}
+.panel-title .info-icon { position: static; }
+
+/* ── Two Column ──────────────────────────────────── */
+.two-col { display: flex; gap: 16px; }
+.two-col > * { flex: 1; min-width: 0; }
+
+/* ── Risk Table ──────────────────────────────────── */
+.risk-grid { display: flex; gap: 16px; }
+.risk-grid > .risk-table-wrap { flex: 1.2; min-width: 0; }
+.risk-grid > .risk-chart-wrap { flex: 0.8; min-width: 0; }
+.risk-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.risk-table th {
+  text-align: left; padding: 8px 10px; font-size: 11px; font-weight: 600;
+  text-transform: uppercase; color: var(--text-dim); border-bottom: 1px solid var(--border-bright);
+  letter-spacing: 0.5px;
+}
+.risk-table td {
+  padding: 7px 10px; font-family: 'JetBrains Mono', monospace; font-size: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.risk-table tr:nth-child(even) td { background: var(--bg-panel2); }
+.risk-table tr:nth-child(odd) td { background: var(--bg-panel); }
+.risk-table td:first-child { font-family: 'DM Sans', sans-serif; color: var(--text); }
+.risk-table td .info-icon {
+  position: static; display: inline-flex; width: 12px; height: 12px;
+  font-size: 8px; margin-left: 4px; vertical-align: middle;
+}
+
+/* ── Trade Log ───────────────────────────────────── */
+.trade-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.trade-search {
+  background: var(--bg-panel2); border: 1px solid var(--border); color: var(--text);
+  padding: 6px 12px; border-radius: 4px; font-size: 12px; width: 300px;
+  font-family: 'DM Sans', sans-serif;
+}
+.trade-search::placeholder { color: var(--text-dim); }
+.add-rebalance-btn {
+  background: var(--sage); color: #0A0E1A; border: none; padding: 6px 14px;
+  border-radius: 4px; font-size: 12px; font-weight: 600; cursor: pointer;
+  font-family: 'DM Sans', sans-serif;
+}
+.add-rebalance-btn:hover { filter: brightness(1.1); }
+.trade-scroll { max-height: 400px; overflow-y: auto; }
+.trade-scroll::-webkit-scrollbar { width: 6px; }
+.trade-scroll::-webkit-scrollbar-track { background: var(--bg); }
+.trade-scroll::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 3px; }
+.trade-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.trade-table th {
+  text-align: left; padding: 8px 10px; font-size: 11px; font-weight: 600;
+  text-transform: uppercase; color: var(--text-dim); border-bottom: 1px solid var(--border-bright);
+  position: sticky; top: 0; background: var(--bg-panel); z-index: 2;
+}
+.trade-table td { padding: 7px 10px; border-bottom: 1px solid var(--border); }
+.trade-table tr:hover td { background: var(--bg-panel2); }
+.trade-action-btn {
+  background: transparent; border: 1px solid var(--border); color: var(--text-dim);
+  padding: 3px 8px; border-radius: 3px; font-size: 10px; cursor: pointer;
+  font-family: 'DM Sans', sans-serif; margin-right: 4px;
+}
+.trade-action-btn:hover { border-color: var(--text-dim); color: var(--text); }
+.trade-action-btn.delete:hover { border-color: var(--red); color: var(--red); }
+
+/* ── Compare Table ───────────────────────────────── */
+.compare-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.compare-table th {
+  text-align: center; padding: 8px 10px; font-size: 11px; font-weight: 600;
+  text-transform: uppercase; color: var(--text-dim); border-bottom: 1px solid var(--border-bright);
+}
+.compare-table th:first-child { text-align: left; }
+.compare-table td {
+  padding: 7px 10px; text-align: center; font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; border-bottom: 1px solid var(--border);
+}
+.compare-table td:first-child { text-align: left; font-family: 'DM Sans', sans-serif; color: var(--text); }
+.compare-table tr:nth-child(even) td { background: var(--bg-panel2); }
+.compare-best { background: rgba(0, 255, 65, 0.08) !important; color: var(--green) !important; }
+.compare-worst { background: rgba(255, 59, 48, 0.08) !important; color: var(--red) !important; }
+
+/* ── Overlap Table ───────────────────────────────── */
+.overlap-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.overlap-table th {
+  padding: 6px 8px; font-size: 10px; font-weight: 600; text-transform: uppercase;
+  color: var(--text-dim); border-bottom: 1px solid var(--border-bright);
+}
+.overlap-table td {
+  padding: 6px 8px; text-align: center; font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; border-bottom: 1px solid var(--border);
+}
+.overlap-table td:first-child { text-align: left; font-family: 'DM Sans', sans-serif; }
+
+/* ── Modal ───────────────────────────────────────── */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100;
+  display: none; align-items: center; justify-content: center;
+}
+.modal-overlay.show { display: flex; }
+.modal {
+  background: var(--bg-panel); border: 1px solid var(--border-bright);
+  border-radius: 8px; padding: 24px; width: 560px; max-height: 80vh; overflow-y: auto;
+}
+.modal h2 { font-size: 16px; color: var(--text-bright); margin-bottom: 16px; }
+.modal label { display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 4px; margin-top: 12px; }
+.modal select, .modal input[type="date"], .modal input[type="text"] {
+  width: 100%; background: var(--bg); border: 1px solid var(--border);
+  color: var(--text); padding: 8px 10px; border-radius: 4px; font-size: 13px;
+  font-family: 'DM Sans', sans-serif;
+}
+.modal select::-webkit-calendar-picker-indicator,
+.modal input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.7); }
+.modal-weights { width: 100%; border-collapse: collapse; margin-top: 12px; }
+.modal-weights th {
+  text-align: left; padding: 6px 8px; font-size: 11px; font-weight: 600;
+  color: var(--text-dim); border-bottom: 1px solid var(--border);
+}
+.modal-weights td { padding: 4px 8px; }
+.modal-weights input {
+  background: var(--bg); border: 1px solid var(--border); color: var(--text);
+  padding: 5px 8px; border-radius: 3px; font-size: 12px; font-family: 'JetBrains Mono', monospace;
+  width: 100%;
+}
+.modal-weights .remove-row-btn {
+  background: transparent; border: none; color: var(--red); cursor: pointer;
+  font-size: 14px; padding: 2px 6px;
+}
+.modal-add-ticker {
+  background: transparent; border: 1px dashed var(--border-bright); color: var(--text-dim);
+  padding: 6px 12px; border-radius: 4px; font-size: 11px; cursor: pointer;
+  font-family: 'DM Sans', sans-serif; margin-top: 8px; width: 100%;
+}
+.modal-add-ticker:hover { border-color: var(--sage); color: var(--sage); }
+.modal-total {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 12px; padding: 8px 0; border-top: 1px solid var(--border);
+  font-size: 13px; font-weight: 600;
+}
+.modal-total .total-val { font-family: 'JetBrains Mono', monospace; font-size: 14px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.modal-cancel-btn {
+  background: transparent; border: 1px solid var(--border); color: var(--text-dim);
+  padding: 8px 18px; border-radius: 4px; font-size: 12px; cursor: pointer;
+  font-family: 'DM Sans', sans-serif;
+}
+.modal-cancel-btn:hover { border-color: var(--text-dim); color: var(--text); }
+.modal-save-btn {
+  background: var(--sage); color: #0A0E1A; border: none; padding: 8px 18px;
+  border-radius: 4px; font-size: 12px; font-weight: 600; cursor: pointer;
+  font-family: 'DM Sans', sans-serif;
+}
+.modal-save-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ── Tooltip ─────────────────────────────────────── */
+.info-tooltip {
+  position: absolute; background: #060A14; border: 1px solid var(--border-bright);
+  padding: 8px 12px; border-radius: 4px; font-size: 12px; color: var(--text);
+  max-width: 280px; z-index: 200; pointer-events: none; line-height: 1.5;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+}
+
+/* ── No data ─────────────────────────────────────── */
+.no-data {
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-dim); font-size: 14px; min-height: 200px;
+}
+
+/* ── Scrollbar ───────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 3px; }
+
+/* ── Badge ───────────────────────────────────────── */
+.badge {
+  display: inline-block; padding: 2px 8px; border-radius: 3px;
+  font-size: 10px; font-weight: 600; font-family: 'JetBrains Mono', monospace;
+}
+.badge-green { background: rgba(0,255,65,0.12); color: var(--green); }
+.badge-red { background: rgba(255,59,48,0.12); color: var(--red); }
+.badge-cyan { background: rgba(0,212,255,0.12); color: var(--cyan); }
+</style>
+</head>
+<body>
+
+<div id="loading-overlay">
+  <div class="spinner"></div>
+  <div class="load-text" id="loading-text">Cargando datos de mercado...</div>
+</div>
+
+<div class="header">
+  <div class="header-left">
+    <svg viewBox="0 0 180 146" height="26" fill="var(--sage)">
+      <path d="M174.762 19.1405C179.659 26.202 178.94 35.7286 173.038 41.9743L156.443 59.5356C154.727 61.3515 152.338 62.3799 149.839 62.3799H139.49L142.276 73.8736C142.909 76.4872 142.353 79.247 140.755 81.4104L115.983 114.96V130.178C115.983 133.237 114.443 136.091 111.887 137.771L101.878 144.347C100.396 145.321 98.6616 145.841 96.8885 145.841H81.114C79.3409 145.841 77.6062 145.321 76.1244 144.347L66.1159 137.771C63.5596 136.091 62.0197 133.237 62.0197 130.178V114.96L37.2473 81.4104C35.6499 79.247 35.0931 76.4872 35.7266 73.8736L38.5125 62.3799H28.1624C25.6639 62.3799 23.2751 61.3515 21.5589 59.5356L4.96386 41.9743C-0.938388 35.7286-1.65786 26.202 3.23914 19.1405L16.5117 0L15.2572 24.9756L27.1013 36.8206H44.7175L44.7166 36.8232H133.285L133.284 36.8206H150.9L162.744 24.9756L161.489 0L174.762 19.1405ZM66.9179 52.5045C61.8733 51.3064 56.8499 54.5671 55.89 59.6624L53.3686 73.0503C53.0487 74.7487 53.969 76.4374 55.5698 77.0888L72.3449 83.9149C74.0916 84.6258 75.0047 86.5549 74.4467 88.3563L70.4809 101.157L75.7837 110.904V126.345L85.2227 131.024C87.8309 132.318 90.901 132.283 93.4789 130.93L102.219 126.345V110.904L107.522 101.157L103.557 88.3563C102.999 86.5548 103.912 84.6257 105.658 83.9149L122.433 77.0888C124.034 76.4374 124.955 74.7487 124.635 73.0503L122.13 59.7565C121.164 54.6258 116.082 51.3634 111.014 52.6207L91.8288 57.3815C90.4218 57.7306 88.9513 57.7377 87.5409 57.4027L66.9179 52.5045Z"/>
+    </svg>
+    <h1 id="header-title">Portfolio Tracker</h1>
+  </div>
+  <div class="header-right">
+    <span class="updated-text" id="updated-text"></span>
+    <button class="refresh-btn" id="refresh-btn" onclick="refreshData()">Refrescar</button>
+    <div class="lang-toggle">
+      <button class="lang-btn active" id="lang-es" onclick="setLang('es')">ES</button>
+      <button class="lang-btn" id="lang-en" onclick="setLang('en')">EN</button>
+    </div>
+  </div>
+</div>
+
+<div class="tabs-bar" id="tabs-bar"></div>
+
+<div class="date-bar">
+  <button class="date-btn" data-range="mtd" onclick="setDateRange('mtd')">MTD</button>
+  <button class="date-btn" data-range="ytd" onclick="setDateRange('ytd')">YTD</button>
+  <button class="date-btn" data-range="1y" onclick="setDateRange('1y')">1A</button>
+  <button class="date-btn" data-range="3y" onclick="setDateRange('3y')">3A</button>
+  <button class="date-btn active" data-range="max" onclick="setDateRange('max')">MÁX</button>
+  <button class="date-btn" data-range="custom" onclick="setDateRange('custom')">Personalizado</button>
+  <div class="custom-date-inputs" id="custom-dates">
+    <input type="date" id="custom-start" onchange="applyCustomRange()">
+    <span style="color:var(--text-dim);font-size:11px;">—</span>
+    <input type="date" id="custom-end" onchange="applyCustomRange()">
+  </div>
+  <span class="period-label" id="period-label"></span>
+</div>
+
+<div class="main" id="main-content"></div>
+
+<div class="modal-overlay" id="rebalance-modal">
+  <div class="modal">
+    <h2 id="modal-title">Nuevo Rebalanceo</h2>
+    <label id="modal-portfolio-label">Portfolio</label>
+    <select id="modal-portfolio"></select>
+    <label id="modal-date-label">Fecha</label>
+    <input type="date" id="modal-date">
+    <label id="modal-note-label">Nota</label>
+    <input type="text" id="modal-note" placeholder="">
+    <table class="modal-weights" id="modal-weights-table">
+      <thead><tr><th id="mw-th-ticker">Ticker</th><th id="mw-th-weight">Peso %</th><th></th></tr></thead>
+      <tbody id="modal-weights-body"></tbody>
+    </table>
+    <button class="modal-add-ticker" id="modal-add-ticker-btn" onclick="addModalWeightRow('','')">+ Agregar Ticker</button>
+    <div class="modal-total">
+      <span id="modal-total-label">Total</span>
+      <span class="total-val mono" id="modal-total-val">0.00%</span>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-cancel-btn" id="modal-cancel-btn" onclick="closeModal()">Cancelar</button>
+      <button class="modal-save-btn" id="modal-save-btn" onclick="saveRebalance()" disabled>Guardar Rebalanceo</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ─────────────────────────────────────────────────────────────────────
+   STATE
+   ───────────────────────────────────────────────────────────────────── */
+let currentLang = 'es';
+let currentTab = 'conservador';
+let dateRange = 'max';
+let customStart = null;
+let customEnd = null;
+let serverData = {};
+let charts = {};
+
+const PORTFOLIO_IDS = ['conservador','conservador_moderado','moderado','moderado_agresivo','agresivo'];
+const COMPARE_COLORS = {
+  conservador: '#60A5FA',
+  conservador_moderado: '#34D399',
+  moderado: '#A2AE8B',
+  moderado_agresivo: '#F59E0B',
+  agresivo: '#A78BFA'
+};
+
+/* ─────────────────────────────────────────────────────────────────────
+   LANG
+   ───────────────────────────────────────────────────────────────────── */
+const LANG = {
+  es: {
+    title: "Portfolio Tracker",
+    tabs: {conservador:"Cons", conservador_moderado:"Cons Mod", moderado:"Mod", moderado_agresivo:"Mod Agr", agresivo:"Agr", compare:"COMPARAR"},
+    kpi: {cumulative:"Ret. Acumulado", ytd:"Retorno YTD", mtd:"Retorno MTD", sharpe:"Sharpe", sortino:"Sortino", max_dd:"Máx Drawdown", info_ratio:"Info Ratio", beta:"Beta"},
+    sections: {growth:"Crecimiento de $100", monthly:"Retornos Mensuales", allocation:"Asignación Actual", underwater:"Drawdown", rolling_sharpe:"Sharpe Rolling 12M", risk:"Análisis de Riesgo", var_dist:"Distribución VaR", return_dist:"Distribución de Retornos", attribution:"Atribución de Posiciones", excess:"Retorno Excedente", trades:"Registro de Operaciones", compare_growth:"Crecimiento — Todos los Portafolios", risk_return:"Riesgo vs Retorno", overlap:"Solapamiento de Portafolios", comp_dd:"Drawdown Comparativo", compare_table:"Comparación de Portafolios"},
+    metrics_table: {metric:"Métrica", portfolio:"Portafolio", benchmark:"Benchmark", diff:"Diferencia", volatility:"Volatilidad Anual", var:"VaR Mensual (5%)", cvar:"CVaR Mensual (5%)", beta:"Beta", alpha:"Alpha (Jensen)", r2:"R²", treynor:"Treynor", up_cap:"Captura Alcista", down_cap:"Captura Bajista", batting:"Batting Average", win_rate:"Tasa de Éxito", skew:"Asimetría", kurt:"Curtosis", best:"Mejor Mes", worst:"Peor Mes", consec_w:"Rachas Positivas", consec_l:"Rachas Negativas", calmar:"Calmar"},
+    trades_ui: {add:"+ Agregar Rebalanceo", date:"Fecha", type:"Tipo", changes:"Cambios", note:"Nota", actions:"Acciones", view:"Ver", delete:"Eliminar", rebalance:"Rebalanceo", inception:"Inicio", search:"Buscar por ticker, fecha o nota...", modal_title:"Nuevo Rebalanceo", ticker:"Ticker", weight:"Peso", remove:"Quitar", add_ticker:"+ Agregar Ticker", total:"Total", save:"Guardar Rebalanceo", cancel:"Cancelar", confirm_delete:"¿Eliminar este rebalanceo? Se recalcularán todos los datos."},
+    date_range: {mtd:"MTD", ytd:"YTD", "1y":"1A", "3y":"3A", max:"MÁX", custom:"Personalizado"},
+    vs:"vs", positions:"posiciones", period:"Período seleccionado", updated:"Actualizado", loading:"Cargando datos de mercado...", refresh:"Refrescar", no_data:"Sin datos disponibles",
+    compare_rows: {ret_inception:"Ret. Inicio", ytd:"YTD", sharpe:"Sharpe", sortino:"Sortino", max_dd:"Máx DD", info_ratio:"Info Ratio", beta:"Beta", alpha:"Alpha", up_cap:"Captura Alcista", down_cap:"Captura Bajista", volatility:"Volatilidad", batting:"Batting Avg", win_rate:"Tasa Éxito", benchmark:"Benchmark"}
+  },
+  en: {
+    title: "Portfolio Tracker",
+    tabs: {conservador:"Cons", conservador_moderado:"Cons Mod", moderado:"Mod", moderado_agresivo:"Mod Agr", agresivo:"Agr", compare:"COMPARE"},
+    kpi: {cumulative:"Cumulative Ret.", ytd:"YTD Return", mtd:"MTD Return", sharpe:"Sharpe", sortino:"Sortino", max_dd:"Max Drawdown", info_ratio:"Info Ratio", beta:"Beta"},
+    sections: {growth:"Growth of $100", monthly:"Monthly Returns", allocation:"Current Allocation", underwater:"Drawdown", rolling_sharpe:"Rolling 12M Sharpe", risk:"Risk Analysis", var_dist:"VaR Distribution", return_dist:"Return Distribution", attribution:"Position Attribution", excess:"Excess Return", trades:"Trade Log", compare_growth:"Growth — All Portfolios", risk_return:"Risk vs Return", overlap:"Portfolio Overlap", comp_dd:"Comparative Drawdown", compare_table:"Portfolio Comparison"},
+    metrics_table: {metric:"Metric", portfolio:"Portfolio", benchmark:"Benchmark", diff:"Difference", volatility:"Annual Volatility", var:"Monthly VaR (5%)", cvar:"Monthly CVaR (5%)", beta:"Beta", alpha:"Alpha (Jensen's)", r2:"R²", treynor:"Treynor", up_cap:"Up Capture", down_cap:"Down Capture", batting:"Batting Average", win_rate:"Win Rate", skew:"Skewness", kurt:"Kurtosis", best:"Best Month", worst:"Worst Month", consec_w:"Consec. Wins", consec_l:"Consec. Losses", calmar:"Calmar"},
+    trades_ui: {add:"+ Add Rebalance", date:"Date", type:"Type", changes:"Changes", note:"Note", actions:"Actions", view:"View", delete:"Delete", rebalance:"Rebalance", inception:"Inception", search:"Search by ticker, date or note...", modal_title:"New Rebalance", ticker:"Ticker", weight:"Weight", remove:"Remove", add_ticker:"+ Add Ticker", total:"Total", save:"Save Rebalance", cancel:"Cancel", confirm_delete:"Delete this rebalance? All data will be recalculated."},
+    date_range: {mtd:"MTD", ytd:"YTD", "1y":"1Y", "3y":"3Y", max:"MAX", custom:"Custom"},
+    vs:"vs", positions:"positions", period:"Selected period", updated:"Updated", loading:"Loading market data...", refresh:"Refresh", no_data:"No data available",
+    compare_rows: {ret_inception:"Ret. Inception", ytd:"YTD", sharpe:"Sharpe", sortino:"Sortino", max_dd:"Max DD", info_ratio:"Info Ratio", beta:"Beta", alpha:"Alpha", up_cap:"Up Capture", down_cap:"Down Capture", volatility:"Volatility", batting:"Batting Avg", win_rate:"Win Rate", benchmark:"Benchmark"}
+  }
+};
+
+/* ─────────────────────────────────────────────────────────────────────
+   TOOLTIPS
+   ───────────────────────────────────────────────────────────────────── */
+const TOOLTIPS = {
+  es: {
+    cumulative_return: "Retorno total desde el inicio del portafolio.",
+    ytd_return: "Retorno acumulado en lo que va del año.",
+    mtd_return: "Retorno acumulado en lo que va del mes.",
+    sharpe: "Retorno ajustado por riesgo. Arriba de 1.0 es bueno, arriba de 2.0 excelente.",
+    sortino: "Similar al Sharpe pero solo penaliza la volatilidad a la baja.",
+    max_drawdown: "La mayor caída de pico a valle registrada.",
+    calmar: "Retorno anualizado dividido entre el máximo drawdown.",
+    var_monthly: "Peor retorno mensual esperado al 95% de confianza.",
+    cvar_monthly: "Retorno promedio en el peor 5% de los meses.",
+    beta: "Sensibilidad al mercado. 1.0 = se mueve igual que el benchmark.",
+    alpha: "Retorno excedente después de ajustar por beta.",
+    r_squared: "Qué tan bien el benchmark explica los movimientos del portafolio.",
+    information_ratio: "Retorno excedente por unidad de tracking error.",
+    treynor: "Retorno por unidad de riesgo sistemático.",
+    up_capture: "Porcentaje del alza del benchmark capturado.",
+    down_capture: "Porcentaje de la baja del benchmark sufrido. Menor es mejor.",
+    batting_average: "Porcentaje de meses superando al benchmark.",
+    win_rate: "Porcentaje de meses con retorno positivo.",
+    volatility: "Desviación estándar anualizada de retornos diarios.",
+    skewness: "Negativo = mayor riesgo de caídas extremas.",
+    kurtosis: "Alto = mayor probabilidad de eventos extremos.",
+    growth_100: "$100 invertidos al inicio, con reinversión.",
+    monthly_heatmap: "Verde = mes positivo, rojo = mes negativo.",
+    underwater: "Profundidad del drawdown en el tiempo.",
+    rolling_sharpe: "Sharpe calculado sobre ventana rodante de 12 meses.",
+    attribution: "Contribución de cada posición al retorno total.",
+    excess_return: "Retorno del portafolio menos retorno del benchmark.",
+    overlap: "Posiciones compartidas entre portafolios.",
+    allocation: "Distribución actual de pesos por ticker.",
+    var_dist: "Distribución de retornos mensuales con línea VaR.",
+    return_dist: "Histograma de retornos del portafolio vs benchmark.",
+    risk_return: "Relación riesgo-retorno entre portafolios."
+  },
+  en: {
+    cumulative_return: "Total return since portfolio inception.",
+    ytd_return: "Year-to-date cumulative return.",
+    mtd_return: "Month-to-date cumulative return.",
+    sharpe: "Risk-adjusted return. Above 1.0 good, above 2.0 excellent.",
+    sortino: "Like Sharpe but only penalizes downside volatility.",
+    max_drawdown: "Largest peak-to-trough decline recorded.",
+    calmar: "Annualized return divided by max drawdown.",
+    var_monthly: "Worst expected monthly return at 95% confidence.",
+    cvar_monthly: "Average return in worst 5% of months.",
+    beta: "Market sensitivity. 1.0 = moves with benchmark.",
+    alpha: "Excess return after adjusting for beta.",
+    r_squared: "How well benchmark explains portfolio movements.",
+    information_ratio: "Excess return per unit of tracking error.",
+    treynor: "Return per unit of systematic risk.",
+    up_capture: "Percentage of benchmark upside captured.",
+    down_capture: "Percentage of benchmark downside suffered. Lower is better.",
+    batting_average: "Percentage of months outperforming benchmark.",
+    win_rate: "Percentage of months with positive return.",
+    volatility: "Annualized standard deviation of daily returns.",
+    skewness: "Negative = more extreme drops risk.",
+    kurtosis: "High = more probability of extreme events.",
+    growth_100: "$100 invested at inception, reinvested.",
+    monthly_heatmap: "Green = positive month, red = negative.",
+    underwater: "Drawdown depth over time.",
+    rolling_sharpe: "Sharpe over rolling 12-month window.",
+    attribution: "Each position's contribution to total return.",
+    excess_return: "Portfolio return minus benchmark return.",
+    overlap: "Shared positions between portfolios.",
+    allocation: "Current weight distribution by ticker.",
+    var_dist: "Monthly returns distribution with VaR line.",
+    return_dist: "Return histogram: portfolio vs benchmark.",
+    risk_return: "Risk-return relationship across portfolios."
+  }
+};
+
+/* ─────────────────────────────────────────────────────────────────────
+   UTILITY FUNCTIONS
+   ───────────────────────────────────────────────────────────────────── */
+function L() { return LANG[currentLang]; }
+function TT(key) { return TOOLTIPS[currentLang][key] || ''; }
+
+function returnColor(v) { return v > 0 ? 'var(--green)' : v < 0 ? 'var(--red)' : 'var(--text-dim)'; }
+function metricColor(v, good, ok) { return v >= good ? 'var(--green)' : v >= ok ? 'var(--cyan)' : v >= 0 ? 'var(--amber)' : 'var(--red)'; }
+function heatColor(v) {
+  if (v >= 3) return '#00FF41'; if (v >= 1.5) return '#00CC33'; if (v >= 0.3) return '#1A5C2A';
+  if (v > -0.3) return '#2A3550'; if (v > -1.5) return '#5C1A1A'; if (v > -3) return '#CC3030'; return '#FF3B30';
+}
+
+function fmt(v, dec=1, suffix='%') {
+  if (v === null || v === undefined) return '—';
+  return (v >= 0 ? '+' : '') + v.toFixed(dec) + suffix;
+}
+function fmtAbs(v, dec=2, suffix='') {
+  if (v === null || v === undefined) return '—';
+  return v.toFixed(dec) + suffix;
+}
+function fmtPct(v, dec=1) {
+  if (v === null || v === undefined) return '—';
+  return (v >= 0 ? '+' : '') + v.toFixed(dec) + '%';
+}
+
+function infoIcon(tooltipKey) {
+  return `<span class="info-icon" data-tooltip="${tooltipKey}" onmouseenter="showTooltip(event)" onmouseleave="hideTooltip()">i</span>`;
+}
+
+function sectionTitle(text, tooltipKey) {
+  return `<div class="panel-title">${text} ${infoIcon(tooltipKey)}</div>`;
+}
+
+/* ── Tooltip show/hide ─────────────────────────────── */
+let tooltipEl = null;
+function showTooltip(e) {
+  hideTooltip();
+  const key = e.target.getAttribute('data-tooltip');
+  const text = TT(key);
+  if (!text) return;
+  tooltipEl = document.createElement('div');
+  tooltipEl.className = 'info-tooltip';
+  tooltipEl.textContent = text;
+  document.body.appendChild(tooltipEl);
+  const r = e.target.getBoundingClientRect();
+  tooltipEl.style.top = (r.bottom + 8 + window.scrollY) + 'px';
+  tooltipEl.style.left = Math.min(r.left, window.innerWidth - 300) + 'px';
+}
+function hideTooltip() {
+  if (tooltipEl) { tooltipEl.remove(); tooltipEl = null; }
+}
+
+/* ── Date Range Filter ─────────────────────────────── */
+function getFilteredData(data, range) {
+  const navs = data.nav_series;
+  if (!navs || !navs.length) return navs;
+  const now = new Date();
+  let startDate;
+  switch(range) {
+    case 'mtd': startDate = new Date(now.getFullYear(), now.getMonth(), 1); break;
+    case 'ytd': startDate = new Date(now.getFullYear(), 0, 1); break;
+    case '1y': startDate = new Date(now.getFullYear()-1, now.getMonth(), now.getDate()); break;
+    case '3y': startDate = new Date(now.getFullYear()-3, now.getMonth(), now.getDate()); break;
+    case 'custom':
+      if (customStart) startDate = new Date(customStart);
+      else return navs;
+      break;
+    default: return navs;
+  }
+  const startStr = startDate.toISOString().slice(0,10);
+  let endStr = '9999-12-31';
+  if (range === 'custom' && customEnd) endStr = customEnd;
+  return navs.filter(p => p.date >= startStr && p.date <= endStr);
+}
+
+function getFilteredSeries(series, range) {
+  if (!series || !series.length) return series;
+  const now = new Date();
+  let startDate;
+  switch(range) {
+    case 'mtd': startDate = new Date(now.getFullYear(), now.getMonth(), 1); break;
+    case 'ytd': startDate = new Date(now.getFullYear(), 0, 1); break;
+    case '1y': startDate = new Date(now.getFullYear()-1, now.getMonth(), now.getDate()); break;
+    case '3y': startDate = new Date(now.getFullYear()-3, now.getMonth(), now.getDate()); break;
+    case 'custom':
+      if (customStart) startDate = new Date(customStart);
+      else return series;
+      break;
+    default: return series;
+  }
+  const startStr = startDate.toISOString().slice(0,10);
+  let endStr = '9999-12-31';
+  if (range === 'custom' && customEnd) endStr = customEnd;
+  return series.filter(p => p.date >= startStr && p.date <= endStr);
+}
+
+function calcFilteredReturn(navs) {
+  if (!navs || navs.length < 2) return 0;
+  const first = navs[0].nav;
+  const last = navs[navs.length-1].nav;
+  return ((last / first) - 1) * 100;
+}
+function calcFilteredBenchReturn(navs) {
+  if (!navs || navs.length < 2) return 0;
+  const first = navs[0].benchmark;
+  const last = navs[navs.length-1].benchmark;
+  if (!first) return 0;
+  return ((last / first) - 1) * 100;
+}
+
+/* ── ApexCharts defaults ───────────────────────────── */
+function apexDefaults(overrides) {
+  const base = {
+    chart: { background: 'transparent', foreColor: '#6B7A94', fontFamily: "'DM Sans', sans-serif",
+      toolbar: { show: true, tools: { download: true, zoom: true, pan: true, reset: true } },
+      animations: { enabled: true, easing: 'easeinout', speed: 600 } },
+    grid: { borderColor: '#1A2035', strokeDashArray: 3 },
+    tooltip: { theme: 'dark', style: { fontSize: '12px' } },
+    xaxis: { labels: { style: { colors: '#6B7A94', fontSize: '11px' } } },
+    yaxis: { labels: { style: { colors: '#6B7A94', fontSize: '11px', fontFamily: "'JetBrains Mono'" } } },
+    legend: { labels: { colors: '#C8D4E8' }, fontSize: '12px' },
+    dataLabels: { enabled: false }
+  };
+  return deepMerge(base, overrides);
+}
+
+function deepMerge(target, source) {
+  const out = Object.assign({}, target);
+  for (const key of Object.keys(source)) {
+    if (source[key] && typeof source[key] === 'object' && !Array.isArray(source[key]) && target[key]) {
+      out[key] = deepMerge(target[key], source[key]);
+    } else {
+      out[key] = source[key];
+    }
+  }
+  return out;
+}
+
+function destroyCharts() {
+  for (const key in charts) {
+    if (charts[key] && typeof charts[key].destroy === 'function') {
+      try { charts[key].destroy(); } catch(e) {}
+    }
+  }
+  charts = {};
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   TABS
+   ───────────────────────────────────────────────────────────────────── */
+function buildTabs() {
+  const bar = document.getElementById('tabs-bar');
+  const l = L();
+  bar.innerHTML = '';
+  const allTabs = [...PORTFOLIO_IDS, 'compare'];
+  allTabs.forEach(id => {
+    const btn = document.createElement('button');
+    btn.className = 'tab-btn' + (id === currentTab ? ' active' : '');
+    btn.textContent = l.tabs[id];
+    btn.onclick = () => switchTab(id);
+    bar.appendChild(btn);
+  });
+}
+
+function switchTab(id) {
+  currentTab = id;
+  buildTabs();
+  renderContent();
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   LANGUAGE
+   ───────────────────────────────────────────────────────────────────── */
+function setLang(lang) {
+  currentLang = lang;
+  document.getElementById('lang-es').className = 'lang-btn' + (lang==='es' ? ' active' : '');
+  document.getElementById('lang-en').className = 'lang-btn' + (lang==='en' ? ' active' : '');
+  document.getElementById('header-title').textContent = L().title;
+  document.getElementById('refresh-btn').textContent = L().refresh;
+  document.getElementById('loading-text').textContent = L().loading;
+  updateDateBarLabels();
+  buildTabs();
+  renderContent();
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   DATE RANGE
+   ───────────────────────────────────────────────────────────────────── */
+function setDateRange(range) {
+  dateRange = range;
+  document.querySelectorAll('.date-btn').forEach(b => {
+    b.className = 'date-btn' + (b.getAttribute('data-range') === range ? ' active' : '');
+  });
+  const cd = document.getElementById('custom-dates');
+  if (range === 'custom') { cd.classList.add('show'); }
+  else { cd.classList.remove('show'); }
+  renderContent();
+}
+
+function applyCustomRange() {
+  customStart = document.getElementById('custom-start').value || null;
+  customEnd = document.getElementById('custom-end').value || null;
+  renderContent();
+}
+
+function updateDateBarLabels() {
+  const l = L();
+  document.querySelectorAll('.date-btn').forEach(b => {
+    const r = b.getAttribute('data-range');
+    b.textContent = l.date_range[r] || r;
+  });
+  document.getElementById('period-label').textContent = l.period;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   API
+   ───────────────────────────────────────────────────────────────────── */
+async function fetchPortfolio(id) {
+  if (serverData[id]) return serverData[id];
+  const res = await fetch(`/api/portfolio/${id}`);
+  const data = await res.json();
+  serverData[id] = data;
+  return data;
+}
+
+async function fetchCompare() {
+  if (serverData._compare) return serverData._compare;
+  const res = await fetch('/api/compare');
+  const data = await res.json();
+  serverData._compare = data;
+  return data;
+}
+
+async function fetchTrades(pid) {
+  const url = pid ? `/api/trades/${pid}` : '/api/trades';
+  const res = await fetch(url);
+  return await res.json();
+}
+
+async function refreshData() {
+  document.getElementById('loading-overlay').style.display = 'flex';
+  try {
+    await fetch('/api/refresh', { method: 'POST' });
+    serverData = {};
+    await loadCurrentTab();
+  } finally {
+    document.getElementById('loading-overlay').style.display = 'none';
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   MAIN RENDER
+   ───────────────────────────────────────────────────────────────────── */
+async function loadCurrentTab() {
+  if (currentTab === 'compare') {
+    await fetchCompare();
+  } else {
+    await fetchPortfolio(currentTab);
+  }
+  renderContent();
+}
+
+function renderContent() {
+  destroyCharts();
+  const main = document.getElementById('main-content');
+
+  if (currentTab === 'compare') {
+    renderCompare(main);
+  } else {
+    const data = serverData[currentTab];
+    if (!data) {
+      main.innerHTML = `<div class="no-data">${L().loading}</div>`;
+      loadCurrentTab();
+      return;
+    }
+    renderPortfolio(main, data);
+  }
+
+  const lastDate = getLastUpdateDate();
+  if (lastDate) {
+    document.getElementById('updated-text').textContent = `${L().updated}: ${lastDate}`;
+  }
+}
+
+function getLastUpdateDate() {
+  for (const id of PORTFOLIO_IDS) {
+    const d = serverData[id];
+    if (d && d.nav_series && d.nav_series.length) {
+      return d.nav_series[d.nav_series.length-1].date;
+    }
+  }
+  return '';
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   PORTFOLIO TAB RENDER
+   ───────────────────────────────────────────────────────────────────── */
+function renderPortfolio(container, data) {
+  const l = L();
+  const m = data.metrics || {};
+  const filteredNav = getFilteredData(data, dateRange);
+  const filteredReturn = dateRange !== 'max' ? calcFilteredReturn(filteredNav) : m.cumulative_return;
+  const filteredBenchReturn = dateRange !== 'max' ? calcFilteredBenchReturn(filteredNav) : m.bench_cumulative;
+
+  let html = '';
+
+  // ROW 1: KPI Cards
+  html += '<div class="kpi-row">';
+  html += kpiCard(l.kpi.cumulative, fmtPct(filteredReturn), fmtPct(filteredBenchReturn), returnColor(filteredReturn), 'cumulative_return');
+  html += kpiCard(l.kpi.ytd, fmtPct(m.ytd_return), fmtPct(m.bench_ytd), returnColor(m.ytd_return), 'ytd_return');
+  html += kpiCard(l.kpi.mtd, fmtPct(m.mtd_return), fmtPct(m.bench_mtd), returnColor(m.mtd_return), 'mtd_return');
+  html += kpiCard(l.kpi.sharpe, fmtAbs(m.sharpe), fmtAbs(m.bench_sharpe), metricColor(m.sharpe, 1.0, 0.5), 'sharpe');
+  html += kpiCard(l.kpi.sortino, fmtAbs(m.sortino), fmtAbs(m.bench_sortino), metricColor(m.sortino, 1.5, 0.7), 'sortino');
+  html += kpiCard(l.kpi.max_dd, fmtPct(m.max_drawdown), fmtPct(m.bench_max_dd), metricColor(m.max_drawdown, -10, -20), 'max_drawdown');
+  html += kpiCard(l.kpi.info_ratio, fmtAbs(m.information_ratio), '—', metricColor(m.information_ratio, 0.5, 0.2), 'information_ratio');
+  html += kpiCard(l.kpi.beta, fmtAbs(m.beta), '1.00', betaColor(m.beta), 'beta');
+  html += '</div>';
+
+  // ROW 2: Growth of $100
+  html += `<div class="panel">${sectionTitle(l.sections.growth, 'growth_100')}<div id="chart-growth" style="height:360px"></div></div>`;
+
+  // ROW 3: Monthly Heatmap + Allocation Donut
+  html += '<div class="two-col">';
+  html += `<div class="panel">${sectionTitle(l.sections.monthly, 'monthly_heatmap')}<div id="chart-monthly" style="height:320px"></div></div>`;
+  html += `<div class="panel">${sectionTitle(l.sections.allocation, 'allocation')}<div id="chart-allocation" style="height:320px"></div></div>`;
+  html += '</div>';
+
+  // ROW 4: Drawdown + Rolling Sharpe
+  html += '<div class="two-col">';
+  html += `<div class="panel">${sectionTitle(l.sections.underwater, 'underwater')}<div id="chart-drawdown" style="height:280px"></div></div>`;
+  html += `<div class="panel">${sectionTitle(l.sections.rolling_sharpe, 'rolling_sharpe')}<div id="chart-rolling-sharpe" style="height:280px"></div></div>`;
+  html += '</div>';
+
+  // ROW 5: Risk Metrics
+  html += `<div class="panel">${sectionTitle(l.sections.risk, 'sharpe')}`;
+  html += '<div class="risk-grid">';
+  html += '<div class="risk-table-wrap">' + buildRiskTable(m) + '</div>';
+  html += '<div class="risk-chart-wrap"><div id="chart-var-dist" style="height:400px"></div></div>';
+  html += '</div></div>';
+
+  // ROW 6: Return Distribution + Attribution
+  html += '<div class="two-col">';
+  html += `<div class="panel">${sectionTitle(l.sections.return_dist, 'return_dist')}<div id="chart-return-dist" style="height:300px"></div></div>`;
+  html += `<div class="panel">${sectionTitle(l.sections.attribution, 'attribution')}<div id="chart-attribution" style="height:300px"></div></div>`;
+  html += '</div>';
+
+  // ROW 7: Excess Return
+  html += `<div class="panel">${sectionTitle(l.sections.excess, 'excess_return')}<div id="chart-excess" style="height:280px"></div></div>`;
+
+  // ROW 8: Trade Log
+  html += `<div class="panel" id="trade-log-panel">${sectionTitle(l.sections.trades, 'excess_return')}`;
+  html += buildTradeLogHTML();
+  html += '</div>';
+
+  container.innerHTML = html;
+
+  // Render all charts
+  setTimeout(() => {
+    renderGrowthChart(data, filteredNav);
+    renderMonthlyHeatmap(data);
+    renderAllocationDonut(data);
+    renderDrawdownChart(data);
+    renderRollingSharpeChart(data);
+    renderVarDistChart(data);
+    renderReturnDistChart(data);
+    renderAttributionChart(data);
+    renderExcessChart(data);
+    loadTradeLog();
+  }, 50);
+}
+
+function betaColor(v) {
+  if (v === null || v === undefined) return 'var(--text-dim)';
+  if (v >= 0.8 && v <= 1.0) return 'var(--green)';
+  if (v >= 0.6 && v <= 1.2) return 'var(--cyan)';
+  return 'var(--amber)';
+}
+
+function kpiCard(label, value, benchVal, color, tooltipKey) {
+  return `<div class="kpi-card">
+    ${infoIcon(tooltipKey)}
+    <div class="kpi-label">${label}</div>
+    <div class="kpi-value mono" style="color:${color}">${value}</div>
+    <div class="kpi-vs">${L().vs} ${benchVal}</div>
+  </div>`;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   GROWTH OF $100 CHART
+   ───────────────────────────────────────────────────────────────────── */
+function renderGrowthChart(data, filteredNav) {
+  const el = document.getElementById('chart-growth');
+  if (!el || !filteredNav || !filteredNav.length) return;
+
+  const rebasedPortfolio = [];
+  const rebasedBenchmark = [];
+  const firstNav = filteredNav[0].nav;
+  const firstBench = filteredNav[0].benchmark || filteredNav[0].nav;
+
+  filteredNav.forEach(p => {
+    const d = new Date(p.date).getTime();
+    rebasedPortfolio.push([d, parseFloat(((p.nav / firstNav) * 100).toFixed(2))]);
+    rebasedBenchmark.push([d, parseFloat(((p.benchmark / firstBench) * 100).toFixed(2))]);
+  });
+
+  const annotations = [];
+  if (data.allocations) {
+    data.allocations.forEach((a, i) => {
+      if (i === 0) return;
+      annotations.push({
+        x: new Date(a.date).getTime(),
+        borderColor: 'var(--border-bright)',
+        strokeDashArray: 4,
+        label: { text: currentLang === 'es' ? 'Rebalanceo' : 'Rebalance', style: { color: '#6B7A94', background: '#0F1422', fontSize: '10px' } }
+      });
+    });
+  }
+
+  const opts = apexDefaults({
+    chart: { type: 'area', height: 360 },
+    series: [
+      { name: L().metrics_table.portfolio, data: rebasedPortfolio },
+      { name: L().metrics_table.benchmark, data: rebasedBenchmark }
+    ],
+    colors: ['#A2AE8B', '#6B7A94'],
+    stroke: { width: [2.5, 1.5], dashArray: [0, 5] },
+    fill: {
+      type: ['gradient', 'solid'],
+      gradient: { type: 'vertical', shadeIntensity: 1, opacityFrom: 0.3, opacityTo: 0, stops: [0, 100] },
+      opacity: [1, 0]
+    },
+    xaxis: { type: 'datetime' },
+    yaxis: { labels: { formatter: v => '$' + v.toFixed(0) } },
+    annotations: { xaxis: annotations },
+    tooltip: { x: { format: 'dd MMM yyyy' }, y: { formatter: v => '$' + v.toFixed(2) } }
+  });
+
+  charts['growth'] = new ApexCharts(el, opts);
+  charts['growth'].render();
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   MONTHLY RETURNS HEATMAP
+   ───────────────────────────────────────────────────────────────────── */
+function renderMonthlyHeatmap(data) {
+  const el = document.getElementById('chart-monthly');
+  if (!el || !data.monthly_returns) return;
+
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const monthsEs = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dec'];
+  const mLabels = currentLang === 'es' ? monthsEs : months;
+
+  const yearMap = {};
+  Object.entries(data.monthly_returns).forEach(([key, val]) => {
+    const [y, m] = key.split('-');
+    if (!yearMap[y]) yearMap[y] = {};
+    yearMap[y][parseInt(m)] = val;
+  });
+
+  const years = Object.keys(yearMap).sort();
+  const series = years.map(y => ({
+    name: y,
+    data: Array.from({length: 12}, (_, i) => ({
+      x: mLabels[i],
+      y: yearMap[y][i+1] !== undefined ? parseFloat(yearMap[y][i+1].toFixed(1)) : null
+    }))
+  }));
+
+  const opts = apexDefaults({
+    chart: { type: 'heatmap', height: 320 },
+    series: series.reverse(),
+    dataLabels: { enabled: true, style: { fontSize: '10px', fontFamily: "'JetBrains Mono'", colors: ['#C8D4E8'] },
+      formatter: (val) => val !== null ? val.toFixed(1) : '' },
+    plotOptions: {
+      heatmap: {
+        enableShades: false,
+        colorScale: {
+          inverse: false,
+          min: -100,
+          max: 100,
+          ranges: [
+            { from: -100, to: -3, color: '#E8453A', name: '< -3%' },
+            { from: -3, to: -1.5, color: '#B5403A', name: '-3% to -1.5%' },
+            { from: -1.5, to: -0.3, color: '#7A3535', name: '-1.5% to -0.3%' },
+            { from: -0.3, to: 0.3, color: '#2A3550', name: '~0%' },
+            { from: 0.3, to: 1.5, color: '#2B6E3F', name: '0.3% to 1.5%' },
+            { from: 1.5, to: 3, color: '#3A9956', name: '1.5% to 3%' },
+            { from: 3, to: 100, color: '#48C468', name: '> 3%' }
+          ]
+        }
+      }
+    },
+    xaxis: { labels: { style: { fontSize: '10px' } } },
+    yaxis: { labels: { style: { fontSize: '10px' } } },
+    tooltip: { y: { formatter: v => v !== null ? v.toFixed(2) + '%' : 'N/A' } }
+  });
+
+  charts['monthly'] = new ApexCharts(el, opts);
+  charts['monthly'].render();
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   ALLOCATION DONUT
+   ───────────────────────────────────────────────────────────────────── */
+function renderAllocationDonut(data) {
+  const el = document.getElementById('chart-allocation');
+  if (!el || !data.current_weights) return;
+
+  const entries = Object.entries(data.current_weights).sort((a,b) => b[1] - a[1]);
+  const labels = entries.map(e => e[0]);
+  const values = entries.map(e => parseFloat((e[1] * 100).toFixed(1)));
+
+  const colors = generateDonutColors(labels.length);
+
+  const opts = apexDefaults({
+    chart: { type: 'donut', height: 320 },
+    series: values,
+    labels: labels,
+    colors: colors,
+    plotOptions: {
+      pie: {
+        donut: {
+          size: '60%',
+          labels: {
+            show: true,
+            name: { show: true, color: '#C8D4E8', fontSize: '13px' },
+            value: { show: true, color: '#C8D4E8', fontSize: '16px', fontFamily: "'JetBrains Mono'",
+              formatter: v => parseFloat(v).toFixed(1) + '%' },
+            total: { show: true, label: L().positions, color: '#6B7A94',
+              formatter: w => w.globals.seriesTotals.reduce((a,b)=>a+b,0).toFixed(1) + '%' }
+          }
+        }
+      }
+    },
+    dataLabels: { enabled: false },
+    legend: { position: 'right', fontSize: '11px', labels: { colors: '#C8D4E8' },
+      markers: { width: 10, height: 10, radius: 2 },
+      formatter: (name, opts) => name + ' — ' + opts.w.globals.series[opts.seriesIndex].toFixed(1) + '%' },
+    stroke: { width: 1, colors: ['#0A0E1A'] },
+    tooltip: { y: { formatter: v => v.toFixed(1) + '%' } }
+  });
+
+  charts['allocation'] = new ApexCharts(el, opts);
+  charts['allocation'].render();
+}
+
+function generateDonutColors(n) {
+  const palette = ['#A2AE8B','#60A5FA','#34D399','#F59E0B','#A78BFA','#FF6B6B','#00D4FF','#FFB800','#FF3B96','#10B981','#8B5CF6','#F97316','#06B6D4','#EC4899','#84CC16','#EF4444','#3B82F6','#14B8A6','#FBBF24','#7C3AED'];
+  return Array.from({length: n}, (_, i) => palette[i % palette.length]);
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   DRAWDOWN CHART
+   ───────────────────────────────────────────────────────────────────── */
+function renderDrawdownChart(data) {
+  const el = document.getElementById('chart-drawdown');
+  if (!el || !data.drawdown_series) return;
+
+  const filtered = getFilteredSeries(data.drawdown_series, dateRange);
+  const series = filtered.map(p => [new Date(p.date).getTime(), parseFloat(p.drawdown.toFixed(2))]);
+
+  const opts = apexDefaults({
+    chart: { type: 'area', height: 280 },
+    series: [{ name: 'Drawdown', data: series }],
+    colors: ['#FF3B30'],
+    stroke: { width: 1.5 },
+    fill: { type: 'gradient', gradient: { type: 'vertical', shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0, stops: [0, 100], colorStops: [
+      { offset: 0, color: '#FF3B30', opacity: 0.4 },
+      { offset: 100, color: '#FF3B30', opacity: 0 }
+    ] } },
+    xaxis: { type: 'datetime' },
+    yaxis: { max: 0, labels: { formatter: v => v.toFixed(0) + '%' } },
+    tooltip: { x: { format: 'dd MMM yyyy' }, y: { formatter: v => v.toFixed(2) + '%' } }
+  });
+
+  charts['drawdown'] = new ApexCharts(el, opts);
+  charts['drawdown'].render();
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   ROLLING 12M SHARPE
+   ───────────────────────────────────────────────────────────────────── */
+function renderRollingSharpeChart(data) {
+  const el = document.getElementById('chart-rolling-sharpe');
+  if (!el || !data.rolling_sharpe) return;
+
+  const filtered = getFilteredSeries(data.rolling_sharpe, dateRange);
+  const series = filtered.map(p => [new Date(p.date).getTime(), parseFloat(p.value.toFixed(2))]);
+
+  const opts = apexDefaults({
+    chart: { type: 'line', height: 280 },
+    series: [{ name: 'Sharpe 12M', data: series }],
+    colors: ['#00D4FF'],
+    stroke: { width: 2 },
+    xaxis: { type: 'datetime' },
+    yaxis: { labels: { formatter: v => v.toFixed(1) } },
+    annotations: {
+      yaxis: [
+        { y: 0, borderColor: '#6B7A94', strokeDashArray: 4, label: { text: '0', style: { color: '#6B7A94', background: 'transparent' } } },
+        { y: 1.0, borderColor: '#00FF41', strokeDashArray: 4, opacity: 0.3, label: { text: '1.0', style: { color: '#00FF41', background: 'transparent' } } }
+      ]
+    },
+    tooltip: { x: { format: 'dd MMM yyyy' }, y: { formatter: v => v.toFixed(2) } }
+  });
+
+  charts['rolling_sharpe'] = new ApexCharts(el, opts);
+  charts['rolling_sharpe'].render();
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   RISK METRICS TABLE
+   ───────────────────────────────────────────────────────────────────── */
+function buildRiskTable(m) {
+  const l = L();
+  const mt = l.metrics_table;
+
+  const rows = [
+    { label: mt.volatility, port: fmtPct(m.volatility), bench: fmtPct(m.bench_volatility), diff: diffVal(m.volatility, m.bench_volatility, true), tip: 'volatility' },
+    { label: mt.var, port: fmtPct(m.var_monthly_5), bench: '—', diff: '—', tip: 'var_monthly' },
+    { label: mt.cvar, port: fmtPct(m.cvar_monthly_5), bench: '—', diff: '—', tip: 'cvar_monthly' },
+    { label: mt.beta, port: fmtAbs(m.beta), bench: '1.00', diff: fmtAbs(m.beta - 1, 2), tip: 'beta' },
+    { label: mt.alpha, port: fmtPct(m.alpha), bench: '—', diff: '—', tip: 'alpha' },
+    { label: mt.r2, port: fmtAbs(m.r_squared), bench: '—', diff: '—', tip: 'r_squared' },
+    { label: mt.treynor, port: fmtAbs(m.treynor), bench: '—', diff: '—', tip: 'treynor' },
+    { label: mt.up_cap, port: fmtPct(m.up_capture, 1), bench: '100.0%', diff: diffVal(m.up_capture, 100, false), tip: 'up_capture' },
+    { label: mt.down_cap, port: fmtPct(m.down_capture, 1), bench: '100.0%', diff: diffVal(m.down_capture, 100, true), tip: 'down_capture' },
+    { label: mt.batting, port: fmtPct(m.batting_average, 1), bench: '—', diff: '—', tip: 'batting_average' },
+    { label: mt.win_rate, port: fmtPct(m.win_rate, 1), bench: fmtPct(m.bench_win_rate, 1), diff: diffVal(m.win_rate, m.bench_win_rate, false), tip: 'win_rate' },
+    { label: mt.skew, port: fmtAbs(m.skewness), bench: '—', diff: '—', tip: 'skewness' },
+    { label: mt.kurt, port: fmtAbs(m.kurtosis), bench: '—', diff: '—', tip: 'kurtosis' },
+    { label: mt.best, port: bestWorstFmt(m.best_month), bench: '—', diff: '—', tip: 'cumulative_return' },
+    { label: mt.worst, port: bestWorstFmt(m.worst_month), bench: '—', diff: '—', tip: 'max_drawdown' },
+    { label: mt.consec_w, port: m.consecutive_wins, bench: '—', diff: '—', tip: 'win_rate' },
+    { label: mt.consec_l, port: m.consecutive_losses, bench: '—', diff: '—', tip: 'max_drawdown' },
+    { label: mt.calmar, port: fmtAbs(m.calmar), bench: '—', diff: '—', tip: 'calmar' }
+  ];
+
+  let html = `<table class="risk-table">
+    <thead><tr><th>${mt.metric}</th><th>${mt.portfolio}</th><th>${mt.benchmark}</th><th>${mt.diff}</th></tr></thead><tbody>`;
+  rows.forEach(r => {
+    const diffColor = typeof r.diff === 'object' ? r.diff.color : 'var(--text-dim)';
+    const diffText = typeof r.diff === 'object' ? r.diff.text : r.diff;
+    html += `<tr>
+      <td>${r.label} ${infoIcon(r.tip)}</td>
+      <td class="mono">${r.port}</td>
+      <td class="mono" style="color:var(--text-dim)">${r.bench}</td>
+      <td class="mono" style="color:${diffColor}">${diffText}</td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  return html;
+}
+
+function diffVal(port, bench, lowerBetter) {
+  if (port === null || port === undefined || bench === null || bench === undefined) return '—';
+  const d = port - bench;
+  const better = lowerBetter ? d < 0 : d > 0;
+  return { text: fmtPct(d), color: better ? 'var(--green)' : d === 0 ? 'var(--text-dim)' : 'var(--red)' };
+}
+
+function bestWorstFmt(obj) {
+  if (!obj) return '—';
+  return fmtPct(obj.return) + ' (' + obj.date + ')';
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   VAR DISTRIBUTION CHART
+   ───────────────────────────────────────────────────────────────────── */
+function renderVarDistChart(data) {
+  const el = document.getElementById('chart-var-dist');
+  if (!el || !data.monthly_returns) return;
+
+  const m = data.metrics || {};
+  const returns = Object.entries(data.monthly_returns).sort((a,b) => a[0].localeCompare(b[0]));
+  const categories = returns.map(r => r[0]);
+  const values = returns.map(r => parseFloat(r[1].toFixed(2)));
+  const colors = values.map(v => v >= 0 ? '#A2AE8B' : '#FF3B30');
+
+  const opts = apexDefaults({
+    chart: { type: 'bar', height: 400 },
+    series: [{ name: currentLang === 'es' ? 'Retorno Mensual' : 'Monthly Return', data: values }],
+    plotOptions: { bar: { distributed: true, columnWidth: '80%' } },
+    colors: colors,
+    xaxis: { categories: categories, labels: { rotate: -45, style: { fontSize: '9px' } } },
+    yaxis: { labels: { formatter: v => v.toFixed(1) + '%' } },
+    legend: { show: false },
+    dataLabels: { enabled: false },
+    annotations: {
+      yaxis: m.var_monthly_5 ? [{
+        y: m.var_monthly_5,
+        borderColor: '#FFB800',
+        strokeDashArray: 4,
+        label: { text: 'VaR 5% = ' + m.var_monthly_5.toFixed(1) + '%', position: 'left',
+          style: { color: '#FFB800', background: '#0F1422', fontSize: '11px', fontFamily: "'JetBrains Mono'" } }
+      }] : []
+    },
+    tooltip: { y: { formatter: v => v.toFixed(2) + '%' } }
+  });
+
+  charts['var_dist'] = new ApexCharts(el, opts);
+  charts['var_dist'].render();
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   RETURN DISTRIBUTION HISTOGRAM
+   ───────────────────────────────────────────────────────────────────── */
+function renderReturnDistChart(data) {
+  const el = document.getElementById('chart-return-dist');
+  if (!el || !data.monthly_returns) return;
+
+  const portReturns = Object.values(data.monthly_returns);
+  const benchReturns = data.benchmark_monthly ? Object.values(data.benchmark_monthly) : [];
+
+  const bins = buildHistogramBins(portReturns, benchReturns);
+
+  const opts = apexDefaults({
+    chart: { type: 'bar', height: 300 },
+    series: [
+      { name: L().metrics_table.portfolio, data: bins.portCounts },
+      { name: L().metrics_table.benchmark, data: bins.benchCounts }
+    ],
+    colors: ['#A2AE8B', '#6B7A94'],
+    plotOptions: { bar: { columnWidth: '70%' } },
+    xaxis: { categories: bins.labels },
+    yaxis: { title: { text: currentLang === 'es' ? 'Frecuencia' : 'Frequency', style: { color: '#6B7A94' } } },
+    dataLabels: { enabled: false },
+    tooltip: { y: { formatter: v => v + (currentLang === 'es' ? ' meses' : ' months') } }
+  });
+
+  charts['return_dist'] = new ApexCharts(el, opts);
+  charts['return_dist'].render();
+}
+
+function buildHistogramBins(portReturns, benchReturns) {
+  const allReturns = [...portReturns, ...benchReturns];
+  if (!allReturns.length) return { labels: [], portCounts: [], benchCounts: [] };
+  const min = Math.floor(Math.min(...allReturns));
+  const max = Math.ceil(Math.max(...allReturns));
+  const step = 1;
+  const labels = [];
+  const portCounts = [];
+  const benchCounts = [];
+  for (let i = min; i <= max; i += step) {
+    labels.push(i + '%');
+    portCounts.push(portReturns.filter(r => r >= i && r < i + step).length);
+    benchCounts.push(benchReturns.filter(r => r >= i && r < i + step).length);
+  }
+  return { labels, portCounts, benchCounts };
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   ATTRIBUTION CHART
+   ───────────────────────────────────────────────────────────────────── */
+function renderAttributionChart(data) {
+  const el = document.getElementById('chart-attribution');
+  if (!el || !data.attribution) return;
+
+  const top = (data.attribution.top_contributors || []).slice(0, 5);
+  const bot = (data.attribution.top_detractors || []).slice(0, 5);
+  const items = [...top, ...bot.reverse()];
+
+  const categories = items.map(i => i.ticker);
+  const values = items.map(i => parseFloat(i.contribution.toFixed(2)));
+  const colors = values.map(v => v >= 0 ? '#A2AE8B' : '#FF3B30');
+
+  const opts = apexDefaults({
+    chart: { type: 'bar', height: 300 },
+    series: [{ name: currentLang === 'es' ? 'Contribución' : 'Contribution', data: values }],
+    plotOptions: { bar: { horizontal: true, distributed: true, barHeight: '60%' } },
+    colors: colors,
+    xaxis: { labels: { formatter: v => v.toFixed(1) + '%' } },
+    yaxis: { labels: { style: { fontSize: '11px', fontFamily: "'JetBrains Mono'" } } },
+    legend: { show: false },
+    dataLabels: { enabled: true, style: { fontSize: '10px', fontFamily: "'JetBrains Mono'", colors: ['#E8F0FF'] },
+      formatter: v => v.toFixed(2) + '%', offsetX: 5 },
+    tooltip: {
+      custom: function({seriesIndex, dataPointIndex}) {
+        const item = items[dataPointIndex];
+        if (!item) return '';
+        return `<div style="padding:8px 12px;background:#060A14;border:1px solid #2A3550;font-size:12px;color:#C8D4E8">
+          <strong>${item.ticker}</strong><br>
+          ${currentLang==='es'?'Contribución':'Contribution'}: ${item.contribution.toFixed(2)}%<br>
+          ${currentLang==='es'?'Retorno':'Return'}: ${item.return_pct.toFixed(1)}%<br>
+          ${currentLang==='es'?'Peso':'Weight'}: ${(item.weight).toFixed(1)}%
+        </div>`;
+      }
+    }
+  });
+
+  charts['attribution'] = new ApexCharts(el, opts);
+  charts['attribution'].render();
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   EXCESS RETURN CHART
+   ───────────────────────────────────────────────────────────────────── */
+function renderExcessChart(data) {
+  const el = document.getElementById('chart-excess');
+  if (!el || !data.excess_series) return;
+
+  const filtered = getFilteredSeries(data.excess_series, dateRange);
+  const series = filtered.map(p => [new Date(p.date).getTime(), parseFloat(p.excess.toFixed(2))]);
+
+  const m = data.metrics || {};
+  const irBadge = m.information_ratio !== null && m.information_ratio !== undefined
+    ? `IR: ${m.information_ratio.toFixed(2)}` : '';
+
+  const opts = apexDefaults({
+    chart: { type: 'area', height: 280 },
+    series: [{ name: currentLang === 'es' ? 'Retorno Excedente' : 'Excess Return', data: series }],
+    colors: ['#00D4FF'],
+    stroke: { width: 1.5 },
+    fill: {
+      type: 'gradient',
+      gradient: {
+        type: 'vertical', shadeIntensity: 1, opacityFrom: 0.3, opacityTo: 0, stops: [0, 100]
+      }
+    },
+    xaxis: { type: 'datetime' },
+    yaxis: { labels: { formatter: v => v.toFixed(1) + '%' } },
+    annotations: {
+      yaxis: [{ y: 0, borderColor: '#6B7A94', strokeDashArray: 4 }],
+      points: irBadge ? [{
+        x: series.length ? series[series.length-1][0] : 0,
+        y: series.length ? series[series.length-1][1] : 0,
+        marker: { size: 0 },
+        label: { text: irBadge, style: { color: '#00D4FF', background: '#0F1422', fontSize: '11px', fontFamily: "'JetBrains Mono'", padding: { left: 8, right: 8, top: 4, bottom: 4 } } }
+      }] : []
+    },
+    tooltip: { x: { format: 'dd MMM yyyy' }, y: { formatter: v => v.toFixed(2) + '%' } }
+  });
+
+  charts['excess'] = new ApexCharts(el, opts);
+  charts['excess'].render();
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   TRADE LOG
+   ───────────────────────────────────────────────────────────────────── */
+function buildTradeLogHTML() {
+  const l = L();
+  const t = l.trades_ui;
+  return `<div class="trade-header">
+    <input type="text" class="trade-search" id="trade-search" placeholder="${t.search}" oninput="filterTrades()">
+    <button class="add-rebalance-btn" onclick="openModal()">${t.add}</button>
+  </div>
+  <div class="trade-scroll">
+    <table class="trade-table">
+      <thead><tr><th>${t.date}</th><th>${t.type}</th><th>${t.changes}</th><th>${t.note}</th><th>${t.actions}</th></tr></thead>
+      <tbody id="trade-tbody"></tbody>
+    </table>
+  </div>`;
+}
+
+async function loadTradeLog() {
+  const tbody = document.getElementById('trade-tbody');
+  if (!tbody) return;
+
+  try {
+    const trades = await fetchTrades(currentTab);
+    const arr = Array.isArray(trades) ? trades : (trades.trades || []);
+    renderTradeRows(arr);
+  } catch(e) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-dim)">—</td></tr>';
+  }
+}
+
+function renderTradeRows(trades) {
+  const tbody = document.getElementById('trade-tbody');
+  if (!tbody) return;
+  const l = L();
+  const t = l.trades_ui;
+
+  if (!trades || !trades.length) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-dim)">${l.no_data}</td></tr>`;
+    return;
+  }
+
+  let html = '';
+  trades.forEach(trade => {
+    const changes = trade.weights ? Object.entries(trade.weights).map(([k,v]) => `${k}: ${(v*100).toFixed(1)}%`).join(', ') : (trade.changes || '—');
+    const type = trade.type || t.rebalance;
+    html += `<tr>
+      <td class="mono" style="font-size:11px">${trade.date || '—'}</td>
+      <td>${type}</td>
+      <td style="font-size:11px;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${changes}">${changes}</td>
+      <td style="font-size:11px;color:var(--text-dim)">${trade.note || '—'}</td>
+      <td>
+        <button class="trade-action-btn" onclick="viewTrade('${trade.id || ''}')">${t.view}</button>
+        ${trade.id ? `<button class="trade-action-btn delete" onclick="deleteTrade('${trade.id}')">${t.delete}</button>` : ''}
+      </td>
+    </tr>`;
+  });
+  tbody.innerHTML = html;
+}
+
+function filterTrades() {
+  const q = (document.getElementById('trade-search').value || '').toLowerCase();
+  const rows = document.querySelectorAll('#trade-tbody tr');
+  rows.forEach(row => {
+    row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+function viewTrade(id) {
+  /* Scroll to growth chart to show rebalance annotation */
+  document.getElementById('chart-growth')?.scrollIntoView({ behavior: 'smooth' });
+}
+
+async function deleteTrade(id) {
+  if (!confirm(L().trades_ui.confirm_delete)) return;
+  try {
+    await fetch(`/api/rebalance/${id}`, { method: 'DELETE' });
+    delete serverData[currentTab];
+    delete serverData._compare;
+    await loadCurrentTab();
+  } catch(e) {
+    console.error('Delete failed:', e);
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   REBALANCE MODAL
+   ───────────────────────────────────────────────────────────────────── */
+function openModal() {
+  const l = L();
+  const t = l.trades_ui;
+  document.getElementById('modal-title').textContent = t.modal_title;
+  document.getElementById('modal-portfolio-label').textContent = 'Portfolio';
+  document.getElementById('modal-date-label').textContent = t.date;
+  document.getElementById('modal-note-label').textContent = t.note;
+  document.getElementById('mw-th-ticker').textContent = t.ticker;
+  document.getElementById('mw-th-weight').textContent = t.weight + ' %';
+  document.getElementById('modal-add-ticker-btn').textContent = t.add_ticker;
+  document.getElementById('modal-total-label').textContent = t.total;
+  document.getElementById('modal-cancel-btn').textContent = t.cancel;
+  document.getElementById('modal-save-btn').textContent = t.save;
+
+  // Populate portfolio dropdown
+  const sel = document.getElementById('modal-portfolio');
+  sel.innerHTML = '';
+  PORTFOLIO_IDS.forEach(id => {
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = l.tabs[id];
+    if (id === currentTab) opt.selected = true;
+    sel.appendChild(opt);
+  });
+
+  // Set today's date
+  document.getElementById('modal-date').value = new Date().toISOString().slice(0,10);
+  document.getElementById('modal-note').value = '';
+
+  // Populate weights from current portfolio
+  const body = document.getElementById('modal-weights-body');
+  body.innerHTML = '';
+  const data = serverData[currentTab];
+  if (data && data.current_weights) {
+    Object.entries(data.current_weights).sort((a,b) => b[1]-a[1]).forEach(([ticker, weight]) => {
+      addModalWeightRow(ticker, (weight * 100).toFixed(1));
+    });
+  } else {
+    addModalWeightRow('', '');
+  }
+  updateModalTotal();
+
+  document.getElementById('rebalance-modal').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('rebalance-modal').classList.remove('show');
+}
+
+function addModalWeightRow(ticker, weight) {
+  const body = document.getElementById('modal-weights-body');
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><input type="text" class="modal-ticker-input" value="${ticker}" placeholder="e.g. VOO" oninput="updateModalTotal()"></td>
+    <td><input type="text" class="modal-weight-input" value="${weight}" placeholder="0.0" oninput="updateModalTotal()"></td>
+    <td><button class="modal-weights remove-row-btn" onclick="this.closest('tr').remove();updateModalTotal()">×</button></td>
+  `;
+  body.appendChild(tr);
+}
+
+function updateModalTotal() {
+  const inputs = document.querySelectorAll('.modal-weight-input');
+  let total = 0;
+  inputs.forEach(inp => {
+    const v = parseFloat(inp.value);
+    if (!isNaN(v)) total += v;
+  });
+  const el = document.getElementById('modal-total-val');
+  el.textContent = total.toFixed(2) + '%';
+  const isValid = Math.abs(total - 100) < 0.5;
+  el.style.color = isValid ? 'var(--green)' : 'var(--red)';
+  document.getElementById('modal-save-btn').disabled = !isValid;
+}
+
+async function saveRebalance() {
+  const pid = document.getElementById('modal-portfolio').value;
+  const date = document.getElementById('modal-date').value;
+  const note = document.getElementById('modal-note').value;
+
+  const weights = {};
+  const rows = document.querySelectorAll('#modal-weights-body tr');
+  rows.forEach(row => {
+    const ticker = row.querySelector('.modal-ticker-input').value.trim().toUpperCase();
+    const weight = parseFloat(row.querySelector('.modal-weight-input').value);
+    if (ticker && !isNaN(weight)) {
+      weights[ticker] = weight / 100;
+    }
+  });
+
+  try {
+    await fetch('/api/rebalance', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ portfolio_id: pid, date, weights, note })
+    });
+    closeModal();
+    delete serverData[pid];
+    delete serverData._compare;
+    if (pid === currentTab) {
+      await loadCurrentTab();
+    }
+  } catch(e) {
+    console.error('Save failed:', e);
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   COMPARE TAB RENDER
+   ───────────────────────────────────────────────────────────────────── */
+function renderCompare(container) {
+  const cmpData = serverData._compare;
+  if (!cmpData) {
+    container.innerHTML = `<div class="no-data">${L().loading}</div>`;
+    loadCurrentTab();
+    return;
+  }
+
+  const l = L();
+  let html = '';
+
+  // ROW 1: Cross-portfolio metrics table
+  html += `<div class="panel">${sectionTitle(l.sections.compare_table, 'sharpe')}`;
+  html += buildCompareTable(cmpData);
+  html += '</div>';
+
+  // ROW 2: Growth of $100 all portfolios
+  html += `<div class="panel">${sectionTitle(l.sections.compare_growth, 'growth_100')}<div id="chart-compare-growth" style="height:400px"></div></div>`;
+
+  // ROW 3: Risk vs Return + Overlap
+  html += '<div class="two-col">';
+  html += `<div class="panel">${sectionTitle(l.sections.risk_return, 'risk_return')}<div id="chart-risk-return" style="height:340px"></div></div>`;
+  html += `<div class="panel">${sectionTitle(l.sections.overlap, 'overlap')}${buildOverlapTable(cmpData)}</div>`;
+  html += '</div>';
+
+  // ROW 4: Comparative Drawdown
+  html += `<div class="panel">${sectionTitle(l.sections.comp_dd, 'underwater')}<div id="chart-comp-dd" style="height:300px"></div></div>`;
+
+  container.innerHTML = html;
+
+  setTimeout(() => {
+    renderCompareGrowthChart(cmpData);
+    renderRiskReturnScatter(cmpData);
+    renderCompareDrawdownChart(cmpData);
+  }, 50);
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   COMPARE TABLE
+   ───────────────────────────────────────────────────────────────────── */
+function buildCompareTable(cmpData) {
+  const l = L();
+  const cr = l.compare_rows;
+  const portfolios = cmpData.portfolios || [];
+
+  const metricRows = [
+    { key: 'ret_inception', getter: p => p.metrics.cumulative_return, fmt: fmtPct, higherBetter: true },
+    { key: 'ytd', getter: p => p.metrics.ytd_return, fmt: fmtPct, higherBetter: true },
+    { key: 'sharpe', getter: p => p.metrics.sharpe, fmt: v => fmtAbs(v), higherBetter: true },
+    { key: 'sortino', getter: p => p.metrics.sortino, fmt: v => fmtAbs(v), higherBetter: true },
+    { key: 'max_dd', getter: p => p.metrics.max_drawdown, fmt: fmtPct, higherBetter: true },
+    { key: 'info_ratio', getter: p => p.metrics.information_ratio, fmt: v => fmtAbs(v), higherBetter: true },
+    { key: 'beta', getter: p => p.metrics.beta, fmt: v => fmtAbs(v), higherBetter: null },
+    { key: 'alpha', getter: p => p.metrics.alpha, fmt: fmtPct, higherBetter: true },
+    { key: 'up_cap', getter: p => p.metrics.up_capture, fmt: v => fmtPct(v, 1), higherBetter: true },
+    { key: 'down_cap', getter: p => p.metrics.down_capture, fmt: v => fmtPct(v, 1), higherBetter: false },
+    { key: 'volatility', getter: p => p.metrics.volatility, fmt: fmtPct, higherBetter: false },
+    { key: 'batting', getter: p => p.metrics.batting_average, fmt: v => fmtPct(v, 1), higherBetter: true },
+    { key: 'win_rate', getter: p => p.metrics.win_rate, fmt: v => fmtPct(v, 1), higherBetter: true },
+    { key: 'benchmark', getter: p => p.definition?.benchmark || '—', fmt: v => v, higherBetter: null }
+  ];
+
+  let html = '<table class="compare-table"><thead><tr><th>' + cr.ret_inception.split('.')[0] + '</th>';
+  portfolios.forEach(p => {
+    html += `<th style="color:${COMPARE_COLORS[p.id]}">${l.tabs[p.id]}</th>`;
+  });
+  html += '</tr></thead><tbody>';
+
+  metricRows.forEach(row => {
+    const vals = portfolios.map(p => row.getter(p));
+    let bestIdx = -1, worstIdx = -1;
+
+    if (row.higherBetter !== null) {
+      const numVals = vals.map((v, i) => ({ v: typeof v === 'number' ? v : -Infinity, i }));
+      if (row.higherBetter) {
+        bestIdx = numVals.reduce((a, b) => a.v >= b.v ? a : b).i;
+        worstIdx = numVals.reduce((a, b) => a.v <= b.v ? a : b).i;
+      } else {
+        bestIdx = numVals.reduce((a, b) => a.v <= b.v ? a : b).i;
+        worstIdx = numVals.reduce((a, b) => a.v >= b.v ? a : b).i;
+      }
+    }
+
+    html += `<tr><td>${cr[row.key]}</td>`;
+    vals.forEach((v, i) => {
+      let cls = '';
+      if (i === bestIdx) cls = 'compare-best';
+      else if (i === worstIdx) cls = 'compare-worst';
+      html += `<td class="${cls}">${row.fmt(v)}</td>`;
+    });
+    html += '</tr>';
+  });
+
+  html += '</tbody></table>';
+  return html;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   OVERLAP TABLE
+   ───────────────────────────────────────────────────────────────────── */
+function buildOverlapTable(cmpData) {
+  const l = L();
+  const overlap = cmpData.overlap || {};
+  const ids = PORTFOLIO_IDS;
+
+  let html = '<table class="overlap-table"><thead><tr><th></th>';
+  ids.forEach(id => {
+    html += `<th style="color:${COMPARE_COLORS[id]}">${l.tabs[id]}</th>`;
+  });
+  html += '</tr></thead><tbody>';
+
+  ids.forEach(rowId => {
+    html += `<tr><td style="color:${COMPARE_COLORS[rowId]}">${l.tabs[rowId]}</td>`;
+    ids.forEach(colId => {
+      if (rowId === colId) {
+        html += '<td style="background:rgba(162,174,139,0.15);color:var(--sage)">100%</td>';
+      } else {
+        const key1 = rowId + '_' + colId;
+        const key2 = colId + '_' + rowId;
+        const val = overlap[key1] || overlap[key2] || 0;
+        const intensity = val / 100;
+        const bgColor = `rgba(0, 212, 255, ${intensity * 0.2})`;
+        html += `<td style="background:${bgColor}">${val.toFixed(1)}%</td>`;
+      }
+    });
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  return html;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   COMPARE GROWTH CHART
+   ───────────────────────────────────────────────────────────────────── */
+function renderCompareGrowthChart(cmpData) {
+  const el = document.getElementById('chart-compare-growth');
+  if (!el || !cmpData.portfolios) return;
+
+  const l = L();
+  const series = [];
+
+  cmpData.portfolios.forEach(p => {
+    const navs = getFilteredData(p, dateRange);
+    if (!navs || !navs.length) return;
+    const firstNav = navs[0].nav;
+    const firstBench = navs[0].benchmark || navs[0].nav;
+
+    series.push({
+      name: l.tabs[p.id],
+      data: navs.map(n => [new Date(n.date).getTime(), parseFloat(((n.nav / firstNav) * 100).toFixed(2))])
+    });
+    series.push({
+      name: l.tabs[p.id] + ' BM',
+      data: navs.map(n => [new Date(n.date).getTime(), parseFloat(((n.benchmark / firstBench) * 100).toFixed(2))])
+    });
+  });
+
+  const colors = [];
+  const dashArrays = [];
+  const widths = [];
+  cmpData.portfolios.forEach(p => {
+    colors.push(COMPARE_COLORS[p.id]);
+    colors.push(COMPARE_COLORS[p.id] + '66');
+    dashArrays.push(0);
+    dashArrays.push(5);
+    widths.push(2.5);
+    widths.push(1);
+  });
+
+  const opts = apexDefaults({
+    chart: { type: 'line', height: 400 },
+    series: series,
+    colors: colors,
+    stroke: { width: widths, dashArray: dashArrays },
+    xaxis: { type: 'datetime' },
+    yaxis: { labels: { formatter: v => '$' + v.toFixed(0) } },
+    legend: { show: true, position: 'top' },
+    tooltip: { x: { format: 'dd MMM yyyy' }, y: { formatter: v => '$' + v.toFixed(2) } }
+  });
+
+  charts['compare_growth'] = new ApexCharts(el, opts);
+  charts['compare_growth'].render();
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   RISK VS RETURN SCATTER
+   ───────────────────────────────────────────────────────────────────── */
+function renderRiskReturnScatter(cmpData) {
+  const el = document.getElementById('chart-risk-return');
+  if (!el || !cmpData.portfolios) return;
+
+  const l = L();
+  const series = cmpData.portfolios.map(p => ({
+    name: l.tabs[p.id],
+    data: [[
+      parseFloat((p.metrics.volatility || 0).toFixed(2)),
+      parseFloat((p.metrics.annualized_return || 0).toFixed(2))
+    ]]
+  }));
+
+  const colors = cmpData.portfolios.map(p => COMPARE_COLORS[p.id]);
+
+  const opts = apexDefaults({
+    chart: { type: 'scatter', height: 340 },
+    series: series,
+    colors: colors,
+    xaxis: {
+      title: { text: currentLang === 'es' ? 'Volatilidad (%)' : 'Volatility (%)', style: { color: '#6B7A94' } },
+      labels: { formatter: v => v.toFixed(1) + '%' }
+    },
+    yaxis: {
+      title: { text: currentLang === 'es' ? 'Retorno Anualizado (%)' : 'Annualized Return (%)', style: { color: '#6B7A94' } },
+      labels: { formatter: v => v.toFixed(1) + '%' }
+    },
+    markers: { size: 10, strokeWidth: 2, strokeColors: '#0A0E1A' },
+    tooltip: {
+      custom: function({seriesIndex, dataPointIndex, w}) {
+        const name = w.globals.seriesNames[seriesIndex];
+        const x = w.globals.seriesX[seriesIndex][dataPointIndex];
+        const y = series[seriesIndex].data[0][1];
+        return `<div style="padding:8px 12px;background:#060A14;border:1px solid #2A3550;font-size:12px;color:#C8D4E8">
+          <strong>${name}</strong><br>
+          ${currentLang==='es'?'Volatilidad':'Volatility'}: ${x.toFixed(1)}%<br>
+          ${currentLang==='es'?'Retorno':'Return'}: ${y.toFixed(1)}%
+        </div>`;
+      }
+    }
+  });
+
+  charts['risk_return'] = new ApexCharts(el, opts);
+  charts['risk_return'].render();
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   COMPARE DRAWDOWN CHART
+   ───────────────────────────────────────────────────────────────────── */
+function renderCompareDrawdownChart(cmpData) {
+  const el = document.getElementById('chart-comp-dd');
+  if (!el || !cmpData.portfolios) return;
+
+  const l = L();
+  const series = [];
+  const colors = [];
+
+  cmpData.portfolios.forEach(p => {
+    if (!p.drawdown_series) return;
+    const filtered = getFilteredSeries(p.drawdown_series, dateRange);
+    series.push({
+      name: l.tabs[p.id],
+      data: filtered.map(d => [new Date(d.date).getTime(), parseFloat(d.drawdown.toFixed(2))])
+    });
+    colors.push(COMPARE_COLORS[p.id]);
+  });
+
+  const opts = apexDefaults({
+    chart: { type: 'line', height: 300 },
+    series: series,
+    colors: colors,
+    stroke: { width: 1.5 },
+    xaxis: { type: 'datetime' },
+    yaxis: { max: 0, labels: { formatter: v => v.toFixed(0) + '%' } },
+    legend: { show: true, position: 'top' },
+    tooltip: { x: { format: 'dd MMM yyyy' }, y: { formatter: v => v.toFixed(2) + '%' } }
+  });
+
+  charts['comp_dd'] = new ApexCharts(el, opts);
+  charts['comp_dd'].render();
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   INIT
+   ───────────────────────────────────────────────────────────────────── */
+async function init() {
+  buildTabs();
+  updateDateBarLabels();
+
+  try {
+    await loadCurrentTab();
+  } catch(e) {
+    console.error('Init error:', e);
+    document.getElementById('main-content').innerHTML = `<div class="no-data">${L().no_data}</div>`;
+  } finally {
+    document.getElementById('loading-overlay').style.display = 'none';
+  }
+}
+
+// Close modal on overlay click
+document.getElementById('rebalance-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// Keyboard shortcut: Escape closes modal
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') closeModal();
+});
+
+init();
+</script>
+</body>
+</html>
